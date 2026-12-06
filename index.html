@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CommitCraft — Conventional Commit Message Generator</title>
+<meta name="description" content="Build clean Conventional Commits messages for your open source contributions. No install, no signup — just type, preview, copy.">
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #22c55e;
+    --accent-dim: #16a34a;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px 64px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 { font-size: 2rem; letter-spacing: -0.02em; }
+  header h1 span { color: var(--accent); }
+  header p { color: var(--muted); margin-top: 6px; font-size: 0.95rem; }
+  .badge {
+    display: inline-block; margin-top: 10px; font-size: 0.75rem; font-weight: 600;
+    color: var(--accent); border: 1px solid var(--accent-dim);
+    padding: 3px 10px; border-radius: 999px; letter-spacing: 0.04em;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 14px; padding: 20px; margin-bottom: 16px;
+  }
+  .card h2 { font-size: 0.95rem; margin-bottom: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; }
+  label small { color: var(--muted); font-weight: 400; }
+  .types { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .type-btn {
+    font-family: var(--mono); font-size: 0.82rem; cursor: pointer;
+    background: transparent; color: var(--muted);
+    border: 1px solid var(--card-border); border-radius: 8px; padding: 6px 12px;
+  }
+  .type-btn:hover { border-color: var(--accent); color: var(--text); }
+  .type-btn.active { background: var(--accent); border-color: var(--accent); color: #052e16; font-weight: 700; }
+  input[type="text"], textarea {
+    width: 100%; background: #0f172a; color: var(--text);
+    border: 1px solid var(--card-border); border-radius: 8px;
+    padding: 10px 12px; font-size: 0.95rem; font-family: inherit; margin-bottom: 14px;
+  }
+  input[type="text"]:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 64px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > div { flex: 1; min-width: 200px; }
+  .counter { font-size: 0.75rem; color: var(--muted); text-align: right; margin-top: -10px; margin-bottom: 14px; }
+  .counter.over { color: var(--warn); }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; margin-bottom: 4px; cursor: pointer; }
+  .check input { accent-color: var(--accent); width: 16px; height: 16px; }
+  pre {
+    font-family: var(--mono); font-size: 0.9rem; white-space: pre-wrap; word-break: break-word;
+    background: #020617; border: 1px solid var(--card-border); border-radius: 10px;
+    padding: 16px; min-height: 72px; color: #a7f3d0;
+  }
+  pre .placeholder { color: var(--muted); }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  button {
+    cursor: pointer; font-size: 0.9rem; font-weight: 600; border-radius: 9px;
+    padding: 10px 18px; border: 1px solid transparent; font-family: inherit;
+  }
+  .btn-primary { background: var(--accent); color: #052e16; }
+  .btn-primary:hover { background: #4ade80; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-ghost { background: transparent; color: var(--text); border-color: var(--card-border); }
+  .btn-ghost:hover { border-color: var(--accent); }
+  .hint { font-size: 0.85rem; color: var(--muted); margin-top: 10px; }
+  .history-list { list-style: none; }
+  .history-list li {
+    font-family: var(--mono); font-size: 0.82rem; background: #0f172a;
+    border: 1px solid var(--card-border); border-radius: 8px; padding: 9px 12px;
+    margin-bottom: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .history-list li:hover { border-color: var(--accent); }
+  .history-empty { color: var(--muted); font-size: 0.85rem; }
+  .clear-link { background: none; border: none; color: var(--danger); font-size: 0.8rem; padding: 0; margin-top: 6px; }
+  footer { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 28px; }
+  footer a { color: var(--accent); text-decoration: none; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: var(--accent); color: #052e16; font-weight: 700; font-size: 0.9rem;
+    padding: 10px 20px; border-radius: 999px; opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Commit<span>Craft</span></h1>
+    <p>Clean Conventional Commits messages for your open source contributions.<br>No install, no signup — type, preview, copy.</p>
+    <div class="badge">BUILT FOR MLH GLOBAL HACK WEEK · OPEN SOURCE WEEK 2026</div>
+  </header>
+
+  <section class="card">
+    <h2>1 · Build your message</h2>
+
+    <label>Type</label>
+    <div class="types" id="types"></div>
+
+    <div class="row">
+      <div>
+        <label for="scope">Scope <small>(optional — e.g. auth, docs, api)</small></label>
+        <input type="text" id="scope" placeholder="auth" maxlength="30" autocomplete="off">
+      </div>
+      <div>
+        <label for="description">Short description <small>(required, imperative mood)</small></label>
+        <input type="text" id="description" placeholder="add password reset flow" maxlength="72" autocomplete="off">
+        <div class="counter" id="counter">0 / 72</div>
+      </div>
+    </div>
+
+    <label for="body">Body <small>(optional — explain the why, not the what)</small></label>
+    <textarea id="body" placeholder="Users can now request a reset link from the login page. The token expires after 1 hour."></textarea>
+
+    <label class="check"><input type="checkbox" id="breaking"> Breaking change</label>
+    <div id="breakingWrap" style="display:none; margin-top:10px;">
+      <label for="breakingText">What breaks? <small>(goes in the footer)</small></label>
+      <input type="text" id="breakingText" placeholder="the old /reset endpoint is removed" maxlength="120" autocomplete="off">
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2 · Preview &amp; copy</h2>
+    <pre id="preview"><span class="placeholder">Your commit message will appear here…</span></pre>
+    <div class="actions">
+      <button class="btn-primary" id="copyBtn" disabled>Copy commit message</button>
+      <button class="btn-ghost" id="randomBtn">Random example</button>
+    </div>
+    <p class="hint">Tip: write the description in the imperative mood — “add”, “fix”, “remove”, not “added” or “fixes”. See the <a href="https://www.conventionalcommits.org/" target="_blank" rel="noopener" style="color:var(--accent)">Conventional Commits spec</a>.</p>
+  </section>
+
+  <section class="card">
+    <h2>3 · Recent messages</h2>
+    <ul class="history-list" id="history"></ul>
+    <p class="history-empty" id="historyEmpty">Nothing yet — copied messages show up here (stored only in your browser).</p>
+    <button class="clear-link" id="clearHistory" style="display:none;">Clear history</button>
+  </section>
+
+  <footer>
+    CommitCraft · MIT License · Made with plain HTML, CSS &amp; JavaScript — no build step, no dependencies.<br>
+    Built for <a href="https://ghw.mlh.com/" target="_blank" rel="noopener">MLH Global Hack Week: Open Source Week</a> · <a href="https://github.com/Strescco" target="_blank" rel="noopener">github.com/Strescco</a>
+  </footer>
+</div>
+
+<div class="toast" id="toast">Copied!</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var TYPES = [
+    { name: "feat",     desc: "a new feature" },
+    { name: "fix",      desc: "a bug fix" },
+    { name: "docs",     desc: "documentation only" },
+    { name: "style",    desc: "formatting, no code change" },
+    { name: "refactor", desc: "code change, no fix or feature" },
+    { name: "perf",     desc: "performance improvement" },
+    { name: "test",     desc: "adding or fixing tests" },
+    { name: "chore",    desc: "maintenance, no src/test change" }
+  ];
+
+  var EXAMPLES = [
+    { type: "feat", scope: "auth",    desc: "add password reset flow", body: "Users can now request a reset link from the login page. The token expires after 1 hour." },
+    { type: "fix",  scope: "api",     desc: "handle empty search results", body: "The endpoint returned 500 when no rows matched. It now returns an empty list instead." },
+    { type: "docs", scope: "",        desc: "add contributing guide for first-time contributors", body: "" },
+    { type: "feat", scope: "cli",     desc: "add --dry-run flag", body: "Lets contributors preview changes before applying them." },
+    { type: "fix",  scope: "parser",  desc: "trim trailing whitespace in front matter", body: "" },
+    { type: "refactor", scope: "utils", desc: "extract date formatting helpers", body: "No behavior change. Prepares the codebase for the new locale support." },
+    { type: "test", scope: "auth",    desc: "cover expired token refresh", body: "" },
+    { type: "perf", scope: "search",  desc: "cache repeated query results", body: "Cuts median response time from 420ms to 90ms on the issues endpoint." }
+  ];
+
+  var HISTORY_KEY = "commitcraft-history";
+  var MAX_HISTORY = 8;
+
+  var selectedType = "feat";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var typesEl = $("types"), scopeEl = $("scope"), descEl = $("description"),
+      bodyEl = $("body"), breakingEl = $("breaking"), breakingWrap = $("breakingWrap"),
+      breakingTextEl = $("breakingText"), previewEl = $("preview"),
+      copyBtn = $("copyBtn"), randomBtn = $("randomBtn"), counterEl = $("counter"),
+      historyEl = $("history"), historyEmpty = $("historyEmpty"),
+      clearHistoryBtn = $("clearHistory"), toastEl = $("toast");
+
+  function renderTypes() {
+    typesEl.innerHTML = "";
+    TYPES.forEach(function (t) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "type-btn" + (t.name === selectedType ? " active" : "");
+      b.textContent = t.name;
+      b.title = t.desc;
+      b.addEventListener("click", function () {
+        selectedType = t.name;
+        renderTypes();
+        updatePreview();
+      });
+      typesEl.appendChild(b);
+    });
+  }
+
+  function buildMessage() {
+    var desc = descEl.value.trim();
+    if (!desc) return "";
+    var scope = scopeEl.value.trim().replace(/[()]/g, "");
+    var msg = selectedType + (scope ? "(" + scope + ")" : "") + ": " + desc;
+    var body = bodyEl.value.trim();
+    if (body) msg += "\n\n" + body;
+    if (breakingEl.checked) {
+      var br = breakingTextEl.value.trim();
+      msg += "\n\nBREAKING CHANGE: " + (br || "see description");
+    }
+    return msg;
+  }
+
+  function updatePreview() {
+    var msg = buildMessage();
+    if (!msg) {
+      previewEl.innerHTML = '<span class="placeholder">Your commit message will appear here…</span>';
+      copyBtn.disabled = true;
+    } else {
+      previewEl.textContent = msg;
+      copyBtn.disabled = false;
+    }
+    var len = descEl.value.length;
+    counterEl.textContent = len + " / 72";
+    counterEl.classList.toggle("over", len > 50);
+  }
+
+  function showToast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add("show");
+    setTimeout(function () { toastEl.classList.remove("show"); }, 1800);
+  }
+
+  function loadHistory() {
+    try {
+      var raw = localStorage.getItem(HISTORY_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) { return []; }
+  }
+
+  function saveHistory(list) {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+
+  function renderHistory() {
+    var list = loadHistory();
+    historyEl.innerHTML = "";
+    historyEmpty.style.display = list.length ? "none" : "block";
+    clearHistoryBtn.style.display = list.length ? "inline" : "none";
+    list.forEach(function (msg) {
+      var li = document.createElement("li");
+      li.textContent = msg.split("\n")[0];
+      li.title = msg + "\n\n(click to load back into the form)";
+      li.addEventListener("click", function () { loadMessage(msg); });
+      historyEl.appendChild(li);
+    });
+  }
+
+  function pushHistory(msg) {
+    var list = loadHistory().filter(function (m) { return m !== msg; });
+    list.unshift(msg);
+    saveHistory(list.slice(0, MAX_HISTORY));
+    renderHistory();
+  }
+
+  function loadMessage(msg) {
+    var lines = msg.split("\n");
+    var header = lines[0] || "";
+    var m = header.match(/^([a-z]+)(?:\(([^)]*)\))?:\s*(.*)$/);
+    if (m) {
+      selectedType = TYPES.some(function (t) { return t.name === m[1]; }) ? m[1] : "feat";
+      scopeEl.value = m[2] || "";
+      descEl.value = m[3] || "";
+    }
+    var rest = lines.slice(1).join("\n").trim();
+    var breakingMatch = rest.match(/BREAKING CHANGE:\s*(.*)$/);
+    breakingEl.checked = !!breakingMatch;
+    breakingWrap.style.display = breakingEl.checked ? "block" : "none";
+    breakingTextEl.value = breakingMatch ? breakingMatch[1] : "";
+    bodyEl.value = breakingMatch ? rest.replace(/\n*BREAKING CHANGE:.*$/, "").trim() : rest;
+    renderTypes();
+    updatePreview();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function copyMessage() {
+    var msg = buildMessage();
+    if (!msg) return;
+    function done() {
+      pushHistory(msg);
+      showToast("Copied!");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(msg).then(done, function () { fallbackCopy(msg); done(); });
+    } else {
+      fallbackCopy(msg);
+      done();
+    }
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  function randomExample() {
+    var ex = EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)];
+    selectedType = ex.type;
+    scopeEl.value = ex.scope;
+    descEl.value = ex.desc;
+    bodyEl.value = ex.body;
+    breakingEl.checked = false;
+    breakingWrap.style.display = "none";
+    breakingTextEl.value = "";
+    renderTypes();
+    updatePreview();
+  }
+
+  [scopeEl, descEl, bodyEl, breakingTextEl].forEach(function (el) {
+    el.addEventListener("input", updatePreview);
+  });
+  breakingEl.addEventListener("change", function () {
+    breakingWrap.style.display = breakingEl.checked ? "block" : "none";
+    updatePreview();
+  });
+  copyBtn.addEventListener("click", copyMessage);
+  randomBtn.addEventListener("click", randomExample);
+  clearHistoryBtn.addEventListener("click", function () {
+    saveHistory([]);
+    renderHistory();
+  });
+
+  renderTypes();
+  renderHistory();
+  updatePreview();
+})();
+</script>
+</body>
+</html>
